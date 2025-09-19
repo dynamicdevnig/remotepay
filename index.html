@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RemotePay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    h1, h2, p {
+      text-align: center;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      font-size: 16px;
+      background: linear-gradient(45deg, #00c6ff, #0072ff);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.3s ease;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    button:disabled {
+      background: gray;
+      cursor: not-allowed;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .balance {
+      font-weight: bold;
+      margin: 10px 0;
+      text-align: center;
+      font-size: 20px;
+      color: #0f0;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: none;
+    }
+
+    .card {
+      background: #1e1e2f;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+      text-align: center;
+      margin: 10px;
+    }
+
+    .prizes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .prize-card {
+      background: #333;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 6px rgba(0, 255, 255, 0.3);
+    }
+
+    .prize-card.locked {
+      background: #555;
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .loading {
+      font-size: 24px;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.3; }
+      100% { opacity: 1; }
+    }
+
+    .countdown {
+      font-weight: bold;
+      color: red;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .receipt {
+      background: white;
+      color: black;
+      padding: 20px;
+      font-family: monospace;
+      border-radius: 8px;
+      margin-top: 20px;
+      text-align: left;
+    }
+
+    .receipt-header {
+      text-align: center;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .receipt-footer {
+      text-align: center;
+      font-size: 12px;
+      margin-top: 20px;
+      color: gray;
+    }
+
+    .back-btn {
+      background: #999;
+      color: black;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Welcome Screen -->
+    <div id="welcomeScreen">
+      <h1>Welcome to RemotePay</h1>
+      <p>Everyday you can earn money by claiming them daily. Start now!</p>
+      <button onclick="enterApp()">Enter App</button>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden">
+      <h2>Claim Your Daily Cash</h2>
+      <div class="balance">Balance: ₦<span id="balance">0</span></div>
+      <div class="prizes" id="prizesContainer"></div>
+      <button onclick="showWithdrawForm()">Withdraw</button>
+    </div>
+
+    <!-- Withdraw Form -->
+    <div id="withdrawForm" class="hidden">
+      <h2>Withdraw</h2>
+      <form onsubmit="event.preventDefault(); processWithdraw()">
+        <select id="bank" required>
+          <option value="">Select Bank</option>
+          <option>Access Bank</option>
+          <option>GTBank</option>
+          <option>Opay</option>
+          <option>Moniepoint</option>
+          <option>Palmpay</option>
+          <option>Kuda</option>
+          <option>MomoPSB</option>
+          <option>Ecobank</option>
+          <option>Fidelity Bank</option>
+          <option>UBA</option>
+          <option>First Bank</option>
+          <option>Zenith Bank</option>
+        </select>
+        <input type="number" id="withdrawAmount" placeholder="Amount" required>
+        <input type="text" id="accountName" placeholder="Account Name" required>
+        <input type="number" id="accountNumber" placeholder="Account Number" required>
+        <button type="submit">Proceed</button>
+      </form>
+      <button class="back-btn" onclick="goBack()">Back</button>
+    </div>
+
+    <!-- Processing -->
+    <div id="processingScreen" class="hidden">
+      <div class="card">
+        <h2>Found Bank 🏦</h2>
+        <div id="bankDetailsCard"></div>
+        <div class="loading">Transferring to Bank...</div>
+      </div>
+    </div>
+
+    <!-- Failed Receipt -->
+    <div id="failedScreen" class="hidden">
+      <div class="card receipt">
+        <div class="receipt-header">RemotePay Transaction Receipt</div>
+        <p><strong>Status:</strong> ❌ Failed</p>
+        <p><strong>Reason:</strong> Account not activated</p>
+        <p><strong>Reference:</strong> TXN<span id="txnId"></span></p>
+        <p><strong>Date:</strong> <span id="txnDate"></span></p>
+        <p><strong>Amount:</strong> ₦<span id="txnAmount"></span></p>
+        <hr>
+        <p><strong>To activate your account, transfer an activation feee of ₦2,000 to:</strong></p>
+        <p><br>Account Number: 1685706175<br>Bank: Access Bank</p>
+        <button onclick="showActivationCountdown()">I’ve Made the Transfer</button>
+        <div class="countdown" id="countdownTimer">03:00</div>
+        <button class="back-btn" onclick="goHome()">Back to Home</button>
+        <div class="receipt-footer">This is a system-generated receipt</div>
+      </div>
+    </div>
+
+    <!-- Not Activated -->
+    <div id="notActivated" class="hidden">
+      <div class="card">
+        <h2>Not Activated</h2>
+        <p>Please complete activation to use this feature.</p>
+        <button class="back-btn" onclick="goHome()">Back to Home</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let balance = parseInt(localStorage.getItem('balance')) || 0;
+    let claimData = JSON.parse(localStorage.getItem('claimData')) || [];
+    const prizeAmounts = [500, 1000, 250, 5000, 25000];
+
+    function enterApp() {
+      document.getElementById('welcomeScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      renderPrizes();
+      updateBalance();
+    }
+
+    function updateBalance() {
+      document.getElementById('balance').textContent = balance.toLocaleString();
+      localStorage.setItem('balance', balance);
+    }
+
+    function renderPrizes() {
+      const container = document.getElementById('prizesContainer');
+      container.innerHTML = '';
+      const now = Date.now();
+
+      prizeAmounts.forEach((amount, i) => {
+        const lastClaim = claimData[i];
+        const isClaimed = lastClaim && (now - lastClaim) < 86400000;
+
+        const isNext = !lastClaim || (now - lastClaim) >= 86400000;
+        const allPreviousClaimed = claimData.slice(0, i).every(time => time);
+
+        const card = document.createElement('div');
+        card.className = 'prize-card';
+        card.textContent = `₦${amount.toLocaleString()}`;
+
+        if (isClaimed || !allPreviousClaimed || !isNext) {
+          card.classList.add('locked');
+        } else {
+          card.onclick = () => claimPrize(i, amount);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function claimPrize(index, amount) {
+      const now = Date.now();
+      claimData[index] = now;
+      balance += amount;
+      localStorage.setItem('claimData', JSON.stringify(claimData));
+      updateBalance();
+      renderPrizes();
+      alert(`You claimed ₦${amount.toLocaleString()} successfully!`);
+    }
+
+    function showWithdrawForm() {
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('withdrawForm').classList.remove('hidden');
+    }
+
+    function goBack() {
+      document.getElementById('withdrawForm').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+    }
+
+    function processWithdraw() {
+      const bank = document.getElementById('bank').value;
+      const amount = document.getElementById('withdrawAmount').value;
+      const name = document.getElementById('accountName').value;
+      const number = document.getElementById('accountNumber').value;
+
+      document.getElementById('withdrawForm').classList.add('hidden');
+      document.getElementById('processingScreen').classList.remove('hidden');
+
+      document.getElementById('bankDetailsCard').innerHTML = `
+        <p><strong>Bank:</strong> ${bank}</p>
+        <p><strong>Account Name:</strong> ${name}</p>
+        <p><strong>Account Number:</strong> ${number}</p>
+      `;
+
+      setTimeout(() => {
+        document.getElementById('processingScreen').classList.add('hidden');
+        document.getElementById('failedScreen').classList.remove('hidden');
+
+        document.getElementById('txnId').textContent = Math.floor(Math.random() * 9999999);
+        document.getElementById('txnDate').textContent = new Date().toLocaleString();
+        document.getElementById('txnAmount').textContent = parseInt(amount).toLocaleString();
+      }, 3000);
+    }
+
+    let countdownInterval;
+
+    function showActivationCountdown() {
+      let seconds = 180;
+      const countdownEl = document.getElementById('countdownTimer');
+      document.getElementById('failedScreen').classList.add('hidden');
+      document.getElementById('notActivated').classList.remove('hidden');
+
+      countdownInterval = setInterval(() => {
+        seconds--;
+        let m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        let s = (seconds % 60).toString().padStart(2, '0');
+        countdownEl.textContent = `${m}:${s}`;
+
+        if (seconds <= 0) {
+          clearInterval(countdownInterval);
+        }
+      }, 1000);
+    }
+
+    function goHome() {
+      document.getElementById('notActivated').classList.add('hidden');
+      document.getElementById('failedScreen').classList.add('hidden');
+      document.getElementById('processingScreen').classList.add('hidden');
+      document.getElementById('withdrawForm').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+    }
+
+    // On load
+    updateBalance();
+  </script>
+</body>
+</html>
